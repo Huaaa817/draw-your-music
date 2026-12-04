@@ -10,7 +10,7 @@
 #X msg 30 310 0;
 #X msg 80 310 1;
 #X msg 130 310 0;
-#X obj 80 350 metro 400;
+#X obj 80 350 gesture-rhythm;
 #X obj 80 385 f 0;
 #X obj 80 420 t f f;
 #X obj 150 455 + 1;
@@ -21,7 +21,7 @@
 #X obj 80 560 expr 60+12*int($f1/5)+if(int($f1)%5==0\,0\,if(int($f1)%5==1\,2\,if(int($f1)%5==2\,4\,if(int($f1)%5==3\,7\,9))));
 #X obj 80 595 t b f;
 #X obj 170 630 mtof;
-#X obj 170 665 pack f 75;
+#X obj 170 665 pack f 25;
 #X obj 170 700 line~;
 #X obj 30 665 osc~ 5;
 #X obj 30 700 *~ 0.003;
@@ -32,10 +32,10 @@
 #X obj 265 805 osc~;
 #X obj 265 840 *~ 0.12;
 #X obj 170 875 +~;
-#X msg 30 630 1 35 \, 0 440 35;
+#X msg 30 630 1 12 \, 0 125 12;
 #X obj 30 770 vline~;
 #X obj 170 910 *~;
-#X obj 550 310 expr 650-440*min($f1/1200\,1);
+#X obj 550 310 expr 650-560*min($f1/650\,1);
 #X obj 440 310 expr 0.12+0.70*$f1;
 #X obj 440 350 pack f 70;
 #X obj 440 385 line~;
@@ -159,3 +159,6 @@
 #X connect 60 0 62 1;
 #X connect 61 0 63 1;
 #X connect 65 0 66 1;
+
+#X connect 6 1 11 2;
+#X connect 7 2 11 3;
