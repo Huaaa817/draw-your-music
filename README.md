@@ -1,13 +1,22 @@
-# Draw Your Music — checkpoint 1
+# Draw Your Music — checkpoint 2
 
-A freehand drawing canvas that captures Pointer Events and retains strokes until Clear is pressed. No audio or OSC yet. No third-party dependencies.
+A freehand iPad drawing canvas that retains strokes and streams gesture data to Pure Data. Audio generation is not implemented yet.
 
 ## Run on Windows
 
-1. Install Python 3 if necessary. In this directory run `python server.py` (or `py server.py`).
-2. Test on the computer at http://localhost:8080.
-3. Run `ipconfig` and locate the IPv4 address of the Wi-Fi adapter. Connect iPad to the same network, then open `http://<IPv4 address>:8080` in Safari.
-4. If Windows Firewall prompts, allow access on a trusted private network only. Campus Wi-Fi may isolate clients; use a trusted hotspot if needed. Stop server with Ctrl+C. Do not expose it to the public internet.
-5. Draw several strokes, vary pencil pressure, lift and draw again, then press Finish. Check that the debug readout changes and the drawing remains. A mouse can test drawing but not real pressure. Apple Pencil USB-C lacks pressure sensing. Real iPad behavior must be tested locally.
+1. In the project directory run `python -m pip install -r requirements.txt`.
+2. Open `pd/receiver.pd` in PlugData or Pd Vanilla. Open the console. Only one receiver should listen on UDP port 9000.
+3. Run `python server.py`.
+4. Open http://localhost:8080 on the computer or http://YOUR-PC-IP:8080 on the iPad (same network; use ipconfig to find the Wi-Fi IPv4 address). Refresh the page after updating.
+5. Draw, vary pressure, lift the pencil, and press Finish. Verify the receiver's number boxes and console update immediately.
+6. Stop the server with Ctrl+C. Use a trusted network only; do not expose this development server to the public internet.
 
-Coordinates are normalized to 0–1 (y increases downward); speed is CSS pixels/second. Strokes are retained in memory, not after page reload. Finish freezes the canvas; Resume permits further drawing. The next checkpoint adds WebSocket/OSC transport at the `report()` function and sound generation in Pure Data.
+## Protocol
+
+Browser -> WebSocket /ws on port 8080 -> Python -> OSC UDP 127.0.0.1:9000 -> Pd.
+
+OSC address: /draw. Arguments: event (symbol), x, y, pressure, speed (four floats). Events: down, move, up, cancel, finish, resume, clear. x/y/pressure are normalized 0–1; y increases downward. Speed is CSS pixels per second. Clear, Finish, and disconnected clients send termination events. Use one drawing client at a time.
+
+The canvas retains strokes in memory until Clear or page reload. Finish preserves the artwork and pauses drawing. Resume permits further drawing. A mouse can test data flow but not true pencil pressure. Apple Pencil USB-C lacks pressure sensing.
+
+Real iPad-to-Pd testing is required. Future audio patches should handle termination events and include a timeout/fail-safe for lost connections.
