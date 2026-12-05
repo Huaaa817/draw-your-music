@@ -69,7 +69,7 @@
 #X obj 800 115 bng 25 250 50 0 empty empty STOP 0 -10 0 12 #fcfcfc #000000 #000000;
 #X obj 570 85 loadbang;
 #X msg 570 120 0.5 0.5 0.5 0;
-#X text 40 15 Draw Your Music - Enable DSP. TEST_AUDIO starts sound and STOP ends it.;
+#X text 40 15 Draw Your Music - Enable DSP. Draw on the iPad. STOP ends sound.;
 #X text 40 38 C major pentatonic motif / C-G drone / vibrato / stereo echo;
 #X obj 1100 120 t f f;
 #X obj 1100 160 -;
@@ -84,13 +84,10 @@
 #X obj 1100 520 delay 80;
 #X msg 1100 560 1;
 #X msg 1450 280 set 0;
-#X msg 800 200 down 0.5 0.5 0.7 150;
-#X obj 950 240 print audio-test;
-#X obj 800 165 bng 25 250 50 0 empty empty TEST_AUDIO 0 -10 0 12 #fcfcfc #000000 #000000;
 #X obj 380 460 bng 15 250 50 0 empty empty NOTE 0 -10 0 10 #fcfcfc #000000 #000000;
 #X text 1100 605 Direction changes restart the native metro after a short refractory period.;
 #X text 40 60 1. OSC INPUT / STROKE EVENTS;
-#X text 570 60 2. DEFAULTS AND LOCAL AUDIO TEST;
+#X text 570 60 2. DEFAULTS AND STOP CONTROL;
 #X text 390 240 3. GESTURE PARAMETERS;
 #X text 690 440 Stroke gate / attack and release;
 #X text 40 395 4. ADAPTIVE CLOCK AND PENTATONIC MELODY;
@@ -207,7 +204,4 @@
 #X connect 83 0 79 1;
 #X connect 7 2 84 0;
 #X connect 84 0 76 0;
-#X connect 87 0 85 0;
-#X connect 85 0 4 0;
-#X connect 85 0 86 0;
-#X connect 11 0 88 0;
+#X connect 11 0 85 0;
