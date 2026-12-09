@@ -107,7 +107,7 @@
 #X obj 35 125 t b l;
 #X obj 220 160 unpack f f f f;
 #X obj 380 125 unpack f f f f;
-#X obj 300 210 expr if($f1<0.3333\,67\,if($f1<0.6667\,64\,60));
+#X obj 300 210 expr if($f1<0.3333\,79\,if($f1<0.6667\,76\,72));
 #X obj 300 245 mtof;
 #X obj 300 280 pack f 100;
 #X obj 300 315 line~;
@@ -118,7 +118,7 @@
 #X obj 420 425 *~ 0.20;
 #X obj 550 355 *~ 0.5;
 #X obj 550 390 osc~;
-#X obj 550 425 *~ 0.13;
+#X obj 550 425 *~ 0.035;
 #X obj 300 470 +~;
 #X obj 300 505 +~;
 #X obj 720 350 noise~;
