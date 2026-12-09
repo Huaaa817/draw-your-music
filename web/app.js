@@ -4,7 +4,9 @@ const ctx = canvas.getContext('2d');
 const debug = document.querySelector('#debug');
 const finish = document.querySelector('#finish');
 const strokes = [];
-let active = null, finished = false;
+let active = null, finished = false, brush = 'galaxy';
+const brushSelect = document.querySelector('#brush');
+brushSelect.addEventListener('change', () => { brush = brushSelect.value; });
 function width(p) { return 1.5 + 12 * p; }
 // Galaxy ink: deterministic colors and sparkles, so old strokes never flicker.
 const galaxy = ['#2448a8', '#3579dc', '#669df5', '#a29af5', '#4879dc'];
@@ -28,6 +30,33 @@ function sparkle(x,y,r) {
   ctx.quadraticCurveTo(x-r*.23,y-r*.23,x,y-r);
   ctx.closePath(); ctx.fill(); ctx.stroke();
 }
+// Watercolor is painted as soft, translucent pigment washes on an isolated
+// layer, then composited once per stroke to avoid dark event-density bands.
+const washCanvas = document.createElement('canvas');
+const washCtx = washCanvas.getContext('2d');
+function renderWash(stroke,w,h) {
+  const dpr=canvas.width/w;
+  if(washCanvas.width!==canvas.width || washCanvas.height!==canvas.height) {
+    washCanvas.width=canvas.width; washCanvas.height=canvas.height;
+  }
+  washCtx.setTransform(dpr,0,0,dpr,0,0);
+  washCtx.clearRect(0,0,w,h);
+  washCtx.globalCompositeOperation='source-over';
+  washCtx.lineCap=washCtx.lineJoin='round';
+  // Several feathered, opaque masks make each wash evenly translucent.
+  for(const [scale,color] of [[1.18,'#e9f5fa'],[1,'#cce9f6'],[.78,'#a9d8ed'],[.52,'#8fc5e5']]) {
+    washCtx.strokeStyle=washCtx.fillStyle=color;
+    const p=stroke[0];
+    washCtx.beginPath(); washCtx.arc(p.x*w,p.y*h,(24+54*p.pressure)*scale/2,0,Math.PI*2); washCtx.fill();
+    for(let i=1;i<stroke.length;i++) {
+      const a=stroke[i-1],b=stroke[i];
+      washCtx.lineWidth=(24+54*(a.pressure+b.pressure)/2)*scale;
+      washCtx.beginPath(); washCtx.moveTo(a.x*w,a.y*h); washCtx.lineTo(b.x*w,b.y*h); washCtx.stroke();
+    }
+  }
+  ctx.save(); ctx.globalAlpha=.48;
+  ctx.drawImage(washCanvas,0,0,w,h); ctx.restore();
+}
 function render() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   ctx.clearRect(0, 0, w, h);
@@ -35,6 +64,7 @@ function render() {
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const stroke of strokes) {
     if (!stroke.length) continue;
+    if (stroke.brush === 'watercolor') { renderWash(stroke,w,h); continue; }
     const first = stroke[0];
     const fx=first.x*w, fy=first.y*h;
     const points=[];
@@ -91,18 +121,18 @@ function connect() {
   socket.onclose = () => setTimeout(connect, 1000);
 }
 connect();
-function send(phase,p={x:0,y:0,pressure:0,speed:0}) {
+function send(phase,p={x:0,y:0,pressure:0,speed:0},tool=active?.stroke.brush || brush) {
   if(socket && socket.readyState === WebSocket.OPEN)
-    socket.send(JSON.stringify({phase,x:p.x,y:p.y,pressure:p.pressure,speed:p.speed}));
+    socket.send(JSON.stringify({phase,brush:tool,x:p.x,y:p.y,pressure:p.pressure,speed:p.speed}));
 }
-function report(phase,p) {
-  debug.textContent=`${phase} | ${p.type} | x ${p.x.toFixed(3)} | y ${p.y.toFixed(3)} | pressure ${p.pressure.toFixed(3)} | speed ${p.speed.toFixed(1)} px/s`;
-  send(phase === 'pointerup' ? 'up' : phase === 'pointercancel' || phase === 'lostpointercapture' ? 'cancel' : phase,p);
+function report(phase,p,tool=active?.stroke.brush || brush) {
+  debug.textContent=`${tool} | ${phase} | ${p.type} | x ${p.x.toFixed(3)} | y ${p.y.toFixed(3)} | pressure ${p.pressure.toFixed(3)} | speed ${p.speed.toFixed(1)} px/s`;
+  send(phase === 'pointerup' ? 'up' : phase === 'pointercancel' || phase === 'lostpointercapture' ? 'cancel' : phase,p,tool);
 }
 canvas.addEventListener('pointerdown',e=>{
   if(finished || active || e.button!==0) return;
   e.preventDefault(); canvas.setPointerCapture(e.pointerId);
-  const p=point(e); const stroke=[p]; strokes.push(stroke);
+  const p=point(e); const stroke=[p]; stroke.brush=brush; strokes.push(stroke);
   active={id:e.pointerId,stroke}; report('down',p); render();
 });
 canvas.addEventListener('pointermove',e=>{
@@ -111,7 +141,7 @@ canvas.addEventListener('pointermove',e=>{
 });
 function stop(e){
   if(!active || active.id!==e.pointerId) return;
-  const p=point(e,active.stroke.at(-1)); active=null; report(e.type,p);
+  const p=point(e,active.stroke.at(-1)); const tool=active.stroke.brush; active=null; report(e.type,p,tool);
 }
 for(const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,stop);
 finish.addEventListener('click',()=>{active=null;finished=!finished;send(finished?'finish':'resume');finish.textContent=finished?'Resume':'Finish';debug.textContent=finished?'Finished — artwork preserved.':'Ready';});
