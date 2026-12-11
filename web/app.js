@@ -30,83 +30,106 @@ function sparkle(x,y,r) {
   ctx.quadraticCurveTo(x-r*.23,y-r*.23,x,y-r);
   ctx.closePath(); ctx.fill(); ctx.stroke();
 }
-// Watercolor is painted as soft, translucent pigment washes on an isolated
-// layer, then composited once per stroke to avoid dark event-density bands.
-const washCanvas = document.createElement('canvas');
-const washCtx = washCanvas.getContext('2d');
-function renderWash(stroke,w,h) {
-  const dpr=canvas.width/w;
-  if(washCanvas.width!==canvas.width || washCanvas.height!==canvas.height) {
-    washCanvas.width=canvas.width; washCanvas.height=canvas.height;
-  }
-  washCtx.setTransform(dpr,0,0,dpr,0,0);
-  washCtx.clearRect(0,0,w,h);
-  washCtx.globalCompositeOperation='source-over';
-  washCtx.lineCap=washCtx.lineJoin='round';
-  // Several feathered, opaque masks make each wash evenly translucent.
-  for(const [scale,color] of [[1.18,'#e9f5fa'],[1,'#cce9f6'],[.78,'#a9d8ed'],[.52,'#8fc5e5']]) {
-    washCtx.strokeStyle=washCtx.fillStyle=color;
-    const p=stroke[0];
-    washCtx.beginPath(); washCtx.arc(p.x*w,p.y*h,(24+54*p.pressure)*scale/2,0,Math.PI*2); washCtx.fill();
-    for(let i=1;i<stroke.length;i++) {
-      const a=stroke[i-1],b=stroke[i];
-      washCtx.lineWidth=(24+54*(a.pressure+b.pressure)/2)*scale;
-      washCtx.beginPath(); washCtx.moveTo(a.x*w,a.y*h); washCtx.lineTo(b.x*w,b.y*h); washCtx.stroke();
-    }
-  }
-  ctx.save(); ctx.globalAlpha=.48;
-  ctx.drawImage(washCanvas,0,0,w,h); ctx.restore();
+// Cache completed strokes. Only the current stroke is updated during drawing.
+const makeLayer = () => {
+  const c = document.createElement('canvas');
+  return { canvas:c, ctx:c.getContext('2d') };
+};
+const completed = makeLayer(), ink = makeLayer(), glitter = makeLayer(), wash = makeLayer();
+const pigments = [[1.18,'#e9f5fa'],[1,'#cce9f6'],[.78,'#a9d8ed'],[.52,'#8fc5e5']];
+const masks = pigments.map(makeLayer);
+const layers = [completed,ink,glitter,wash,...masks];
+let w=0,h=0,paintedStroke=null,paintedCount=0,distance=0,nextSpark=18,frame=0;
+function clearLayer(layer) { layer.ctx.clearRect(0,0,w,h); }
+function composite(target,layer) { target.drawImage(layer.canvas,0,0,w,h); }
+function dot(c,x,y,r,color) {
+  c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
 }
-function render() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  ctx.clearRect(0, 0, w, h);
-  ctx.save();
-  ctx.lineCap = ctx.lineJoin = 'round';
-  for (const stroke of strokes) {
-    if (!stroke.length) continue;
-    if (stroke.brush === 'watercolor') { renderWash(stroke,w,h); continue; }
-    const first = stroke[0];
-    const fx=first.x*w, fy=first.y*h;
-    const points=[];
-    let distance=0, nextSpark=18;
-    ctx.fillStyle=inkColor(0);
-    ctx.beginPath(); ctx.arc(fx,fy,width(first.pressure)/2,0,Math.PI*2); ctx.fill();
-    for (let i=1; i<stroke.length; i++) {
-      const a=stroke[i-1], b=stroke[i];
-      const ax=a.x*w, ay=a.y*h, bx=b.x*w, by=b.y*h;
-      const len=Math.hypot(bx-ax,by-ay);
-      if (!len) continue;
-      const lineW=width((a.pressure+b.pressure)/2);
-      const gradient=ctx.createLinearGradient(ax,ay,bx,by);
-      gradient.addColorStop(0,inkColor(distance));
-      gradient.addColorStop(1,inkColor(distance+len));
-      ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by);
-      // A lightweight halo, rather than an expensive blur on every segment.
-      ctx.strokeStyle='rgba(104,151,249,0.13)';
-      ctx.lineWidth=lineW+5; ctx.stroke();
-      ctx.strokeStyle=gradient; ctx.lineWidth=lineW; ctx.stroke();
-      ctx.strokeStyle='rgba(225,243,255,0.40)';
-      ctx.lineWidth=Math.max(0.65,lineW*0.24); ctx.stroke();
-      while (nextSpark<=distance+len) {
-        const t=(nextSpark-distance)/len;
-        const k=Math.round(nextSpark/18);
-        const offset=Math.sin(k*2.399)*lineW*.42;
-        points.push([ax+(bx-ax)*t-(by-ay)/len*offset,
-                     ay+(by-ay)*t+(bx-ax)/len*offset,
-                     Math.max(1.2,lineW*(k%3===0?.35:.20))]);
+function beginStroke(stroke) {
+  for(const layer of [ink,glitter,wash,...masks]) clearLayer(layer);
+  paintedStroke=stroke; paintedCount=0;distance=0;nextSpark=18;
+}
+function drawSparkle(c,x,y,r) {
+  c.fillStyle='#e9f6ff';c.strokeStyle='#7d9eea';c.lineWidth=.6;
+  c.beginPath();c.moveTo(x,y-r);
+  c.quadraticCurveTo(x+r*.23,y-r*.23,x+r,y);
+  c.quadraticCurveTo(x+r*.23,y+r*.23,x,y+r);
+  c.quadraticCurveTo(x-r*.23,y+r*.23,x-r,y);
+  c.quadraticCurveTo(x-r*.23,y-r*.23,x,y-r);
+  c.closePath();c.fill();c.stroke();
+}
+function extendStroke(stroke) {
+  if(paintedStroke!==stroke) beginStroke(stroke);
+  if(!stroke.length) return;
+  const watercolor=stroke.brush==='watercolor';
+  if(paintedCount===0) {
+    const p=stroke[0];
+    if(watercolor) pigments.forEach(([s,color],i)=>dot(masks[i].ctx,p.x*w,p.y*h,(24+54*p.pressure)*s/2,color));
+    else dot(ink.ctx,p.x*w,p.y*h,width(p.pressure)/2,inkColor(0));
+    paintedCount=1;
+  }
+  for(let i=paintedCount;i<stroke.length;i++) {
+    const a=stroke[i-1],b=stroke[i],ax=a.x*w,ay=a.y*h,bx=b.x*w,by=b.y*h;
+    if(watercolor) {
+      pigments.forEach(([s,color],k)=>{
+        const c=masks[k].ctx;c.strokeStyle=color;c.lineWidth=(24+54*(a.pressure+b.pressure)/2)*s;
+        c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
+      });
+    } else {
+      const len=Math.hypot(bx-ax,by-ay);if(!len)continue;
+      const c=ink.ctx,lineW=width((a.pressure+b.pressure)/2);
+      const g=c.createLinearGradient(ax,ay,bx,by);
+      g.addColorStop(0,inkColor(distance));g.addColorStop(1,inkColor(distance+len));
+      c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);
+      c.strokeStyle='rgba(104,151,249,0.13)';c.lineWidth=lineW+5;c.stroke();
+      c.strokeStyle=g;c.lineWidth=lineW;c.stroke();
+      c.strokeStyle='rgba(225,243,255,0.40)';c.lineWidth=Math.max(.65,lineW*.24);c.stroke();
+      while(nextSpark<=distance+len){
+        const t=(nextSpark-distance)/len,k=Math.round(nextSpark/18),offset=Math.sin(k*2.399)*lineW*.42;
+        drawSparkle(glitter.ctx,ax+(bx-ax)*t-(by-ay)/len*offset,ay+(by-ay)*t+(bx-ax)/len*offset,Math.max(1.2,lineW*(k%3===0?.35:.20)));
         nextSpark+=18;
       }
       distance+=len;
     }
-    // Draw glitter on top of the ink; placement depends on distance, not randomness.
-    for (const p of points) sparkle(...p);
   }
-  ctx.restore();
+  paintedCount=stroke.length;
 }
-function resize() {
-  const dpr=window.devicePixelRatio||1;
-  canvas.width=Math.round(canvas.clientWidth*dpr); canvas.height=Math.round(canvas.clientHeight*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0); render();
+function paintCurrent(target,stroke) {
+  extendStroke(stroke);
+  if(stroke.brush==='watercolor'){
+    clearLayer(wash);for(const m of masks)composite(wash.ctx,m);
+    target.save();target.globalAlpha=.48;composite(target,wash);target.restore();
+  }else{composite(target,ink);composite(target,glitter);}
+}
+function commitStroke(stroke){
+  if(!stroke||!w||!h)return;
+  paintCurrent(completed.ctx,stroke);paintedStroke=null;
+}
+function render(){
+  if(!w||!h)return;
+  ctx.clearRect(0,0,w,h);composite(ctx,completed);
+  if(active)paintCurrent(ctx,active.stroke);
+}
+function scheduleRender(){
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;render();});
+}
+function resize(){
+  const nw=canvas.clientWidth,nh=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+  if(!nw||!nh)return;
+  // Cap backing resolution to limit memory and full-surface compositing on iPad.
+  const scale=Math.min(dpr,1.5);
+  const pw=Math.round(nw*scale),ph=Math.round(nh*scale);
+  if(w===nw&&h===nh&&canvas.width===pw&&canvas.height===ph)return;
+  w=nw;h=nh;canvas.width=pw;canvas.height=ph;
+  ctx.setTransform(pw/w,0,0,ph/h,0,0);
+  for(const layer of layers){
+    layer.canvas.width=pw;layer.canvas.height=ph;
+    layer.ctx.setTransform(pw/w,0,0,ph/h,0,0);
+    layer.ctx.lineCap=layer.ctx.lineJoin='round';
+  }
+  paintedStroke=null;
+  for(const stroke of strokes)if(stroke!==active?.stroke)commitStroke(stroke);
+  scheduleRender();
 }
 function point(e, previous) {
   const r=canvas.getBoundingClientRect();
@@ -133,18 +156,18 @@ canvas.addEventListener('pointerdown',e=>{
   if(finished || active || e.button!==0) return;
   e.preventDefault(); canvas.setPointerCapture(e.pointerId);
   const p=point(e); const stroke=[p]; stroke.brush=brush; strokes.push(stroke);
-  active={id:e.pointerId,stroke}; report('down',p); render();
+  active={id:e.pointerId,stroke}; report('down',p); scheduleRender();
 });
 canvas.addEventListener('pointermove',e=>{
   if(!active || active.id!==e.pointerId) return;
-  const p=point(e,active.stroke.at(-1)); active.stroke.push(p); report('move',p); render();
+  const p=point(e,active.stroke.at(-1)); active.stroke.push(p); report('move',p); scheduleRender();
 });
 function stop(e){
   if(!active || active.id!==e.pointerId) return;
-  const p=point(e,active.stroke.at(-1)); const tool=active.stroke.brush; active=null; report(e.type,p,tool);
+  const p=point(e,active.stroke.at(-1)); const stroke=active.stroke,tool=stroke.brush; active=null; report(e.type,p,tool); commitStroke(stroke); scheduleRender();
 }
 for(const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,stop);
-finish.addEventListener('click',()=>{active=null;finished=!finished;send(finished?'finish':'resume');finish.textContent=finished?'Resume':'Finish';debug.textContent=finished?'Finished — artwork preserved.':'Ready';});
-document.querySelector('#clear').addEventListener('click',()=>{active=null;send('clear');strokes.length=0;render();debug.textContent='Canvas cleared.';});
+finish.addEventListener('click',()=>{if(active)commitStroke(active.stroke);active=null;scheduleRender();finished=!finished;send(finished?'finish':'resume');finish.textContent=finished?'Resume':'Finish';debug.textContent=finished?'Finished — artwork preserved.':'Ready';});
+document.querySelector('#clear').addEventListener('click',()=>{active=null;send('clear');strokes.length=0;paintedStroke=null;clearLayer(completed);scheduleRender();debug.textContent='Canvas cleared.';});
 window.addEventListener('pagehide',()=>send('cancel'));
 new ResizeObserver(resize).observe(canvas); resize();
