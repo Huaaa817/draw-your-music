@@ -57,6 +57,10 @@ The browser sends gesture data through WebSocket on port 8080 to Python, which s
 - Galaxy drone and Watercolor harmony can overlap with later strokes as they release. The brushes are not permanent audio loops.
 - Headphones are recommended for hearing stereo movement. Artwork is kept in browser memory until Clear or page reload.
 
+## Record a stereo WAV
+
+Enable DSP in the main patch. Click START_REC, choose a destination and enter a new filename ending in .wav. Recording begins after the save dialog is confirmed. Perform normally, wait for the final sound to fade, and click STOP_REC to finalize the file before closing Pd or starting another recording. Both brushes and their stereo effects are captured directly after the final mixer with the built-in writesf~ 2 object; no microphone or additional software is required. For a video demo, record the iPad screen separately and align the WAV to the first visible stroke in a video editor.
+
 ## Troubleshooting
 
 If the iPad cannot open the page, check the computer's active Wi-Fi IPv4 address, confirm both devices are on the same trusted network, and check that Windows Firewall allows Python on that private network. Some campus/guest networks block device-to-device connections. Do not expose the development server to the public internet.
