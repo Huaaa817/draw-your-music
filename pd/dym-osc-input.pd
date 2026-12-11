@@ -1,0 +1,15 @@
+#N canvas 80 60 650 390 12;
+#X obj 110 65 netreceive -u -b 9000;
+#X obj 110 105 oscparse;
+#X obj 110 145 list trim;
+#X obj 110 185 route draw wash;
+#X obj 110 255 outlet;
+#X obj 330 255 outlet;
+#X text 35 20 OSC input - UDP port 9000;
+#X text 110 280 Galaxy /draw;
+#X text 330 280 Watercolor /wash;
+#X connect 0 0 1 0;
+#X connect 1 0 2 0;
+#X connect 2 0 3 0;
+#X connect 3 0 4 0;
+#X connect 3 1 5 0;
